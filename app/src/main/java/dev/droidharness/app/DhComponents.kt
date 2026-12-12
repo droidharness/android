@@ -276,7 +276,7 @@ fun DhListRow(
             .fillMaxWidth()
             .defaultMinSize(minHeight = 56.dp)
             .clickable(onClick = onClick)
-            .padding(horizontal = t.s1, vertical = t.s3),
+            .padding(horizontal = t.s3, vertical = t.s3),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {

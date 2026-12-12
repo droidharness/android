@@ -258,7 +258,9 @@ private fun Appearance.summary(): String {
 @Composable
 internal fun Section(title: String, content: @Composable () -> Unit) {
     SectionHeader(title)
-    DhCard { content() }
+    // 卡片内边距比默认的 s3 再宽一档：设置页里都是长句子和输入框，
+    // 贴边会显得很挤
+    DhCard(padding = LocalDh.current.s4) { content() }
 }
 
 @Composable
