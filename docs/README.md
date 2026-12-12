@@ -12,7 +12,7 @@
 | 独立进程 + rlimit / Landlock / seccomp | ❌ 未接 |
 | Node / WASM 引擎 | ❌ 未接 |
 | 插件 = `SKILL.md` + 单文件脚本 + `manifest.json` | ✅ 随 APK 安装到 `filesDir/plugins/<ns>/<name>/` |
-| 订阅源、验签、版本不可变、blobs、library 包 | ❌ 未接（清单格式已定，见 `schemas/source.schema.json`） |
+| 订阅源、验签、版本不可变、blobs、library 包 | ⚠️ 订阅源 + ed25519 验签 + 指纹已接（`core/source/`）；版本不可变、blobs、library 包未接 |
 | 能力三态授权、Shizuku / root 通道、插件互调 | ❌ 未接 |
 | 会话、主题、模型身份 | ✅ 客户端的，不属于插件平台 |
 
