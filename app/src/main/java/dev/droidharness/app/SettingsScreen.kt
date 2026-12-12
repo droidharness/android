@@ -32,6 +32,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -46,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -293,6 +296,7 @@ private fun Field(
     onValueChange: (String) -> Unit,
     secret: Boolean = false,
     keyboardType: KeyboardType = KeyboardType.Text,
+    placeholder: String? = null,
 ) {
     val t = LocalDh.current
     Label(label)
@@ -305,6 +309,9 @@ private fun Field(
             fontSize = t.type.body,
             color = t.colors.onBg,
         ),
+        placeholder = placeholder?.let { hint ->
+            { Text(hint, color = t.colors.onBgHint, fontSize = t.type.body) }
+        },
         visualTransformation = if (secret) PasswordVisualTransformation()
         else androidx.compose.ui.text.input.VisualTransformation.None,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = ImeAction.Next),
@@ -335,15 +342,70 @@ private fun ModelSection() {
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
     var choices by remember { mutableStateOf<List<String>>(emptyList()) }
+    var modelsOpen by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf("") }
+    val focus = LocalFocusManager.current
 
     val fallback = remember(model) { ModelIdentity.defaultName(model.ifBlank { null }) }
 
+    /** 拉服务端的模型列表；成功后直接展开下拉，不用再点一次。 */
+    fun loadModels() {
+        if (base.isBlank()) {
+            saved = "先填服务地址"
+            return
+        }
+        loading = true
+        error = ""
+        Thread({
+            try {
+                val client: LlmClient = OpenAiCompatClient(base.trim(), key.trim(),
+                    model.trim(), 15_000, proxy.trim())
+                val ids = client.listModels()
+                Handler(Looper.getMainLooper()).post {
+                    loading = false
+                    if (ids.isEmpty()) {
+                        error = "服务端没有返回可用的模型"
+                    } else {
+                        choices = ids
+                        modelsOpen = true
+                    }
+                }
+            } catch (e: Throwable) {
+                Handler(Looper.getMainLooper()).post {
+                    loading = false
+                    error = if (e is PlatformException) {
+                        e.code().userText() + "\n" + e.detail()
+                    } else {
+                        e.toString()
+                    }
+                }
+            }
+        }, "model-list").start()
+    }
+
     Section("连接") {
         Note("OpenAI 兼容端点：OpenAI / DeepSeek / Moonshot / vLLM / Ollama(/v1)。")
-        Field("服务地址（base URL）", base, { base = it }, keyboardType = KeyboardType.Uri)
-        Field("API Key", key, { key = it }, secret = true)
-        Field("模型（model）", model, { model = it })
+        Field("服务地址（base URL）", base, { base = it },
+            keyboardType = KeyboardType.Uri, placeholder = "http(s)://")
+        Field("API Key", key, { key = it }, secret = true, placeholder = "sk-******")
+        ModelField(
+            value = model,
+            onValueChange = { model = it },
+            loading = loading,
+            choices = choices,
+            expanded = modelsOpen && choices.isNotEmpty(),
+            onExpandChange = { modelsOpen = it },
+            onRefresh = {
+                // 先收键盘：焦点还在别的输入框时，IME 的组合文本会把程序写入的值顶掉
+                focus.clearFocus()
+                loadModels()
+            },
+            onPick = { id ->
+                focus.clearFocus()
+                model = id
+                modelsOpen = false
+            },
+        )
         Field("代理（host:port，可空）", proxy, { proxy = it })
     }
 
@@ -362,36 +424,6 @@ private fun ModelSection() {
     }
 
     Spacer(Modifier.height(t.s3))
-    DhButton(if (loading) "拉取中…" else "拉取模型列表", primary = false, enabled = !loading) {
-        if (base.isBlank()) {
-            saved = "先填服务地址"
-            return@DhButton
-        }
-        loading = true
-        error = ""
-        Thread({
-            try {
-                val client: LlmClient = OpenAiCompatClient(base.trim(), key.trim(),
-                    model.trim(), 15_000, proxy.trim())
-                val ids = client.listModels()
-                android.os.Handler(android.os.Looper.getMainLooper()).post {
-                    loading = false
-                    if (ids.isEmpty()) error = "服务端没有返回可用的模型" else choices = ids
-                }
-            } catch (e: Throwable) {
-                android.os.Handler(android.os.Looper.getMainLooper()).post {
-                    loading = false
-                    error = if (e is PlatformException) {
-                        e.code().userText() + "\n" + e.detail()
-                    } else {
-                        e.toString()
-                    }
-                }
-            }
-        }, "model-list").start()
-    }
-
-    Spacer(Modifier.height(t.s2))
     DhButton("保存", primary = true) {
         prefs.edit()
             .putString(K_BASE, base.trim())
@@ -422,37 +454,73 @@ private fun ModelSection() {
             confirmButton = { TextButton(onClick = { error = "" }) { Text("好") } },
         )
     }
+}
 
-    if (choices.isNotEmpty()) {
-        AlertDialog(
-            onDismissRequest = { choices = emptyList() },
-            title = { Text("选择模型（${choices.size}）") },
-            text = {
-                Column(
-                    Modifier
-                        .heightIn(max = 400.dp)
-                        .verticalScroll(rememberScrollState()),
+/**
+ * 模型字段：可以手输，也可以点右侧 ↻ 拉列表后从下拉里挑。
+ *
+ * <p>下拉直接挂在输入框下面（而不是弹对话框）：选择就是改这个字段的值，
+ * 不会再出现「选完跑到别的输入框里」的情况。
+ */
+@Composable
+private fun ModelField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    loading: Boolean,
+    choices: List<String>,
+    expanded: Boolean,
+    onExpandChange: (Boolean) -> Unit,
+    onRefresh: () -> Unit,
+    onPick: (String) -> Unit,
+) {
+    val t = LocalDh.current
+    Label("模型（model）")
+    Box(Modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            textStyle = androidx.compose.ui.text.TextStyle(
+                fontSize = t.type.body,
+                color = t.colors.onBg,
+            ),
+            placeholder = { Text("点右侧 ↻ 拉取，或直接输入", color = t.colors.onBgHint) },
+            trailingIcon = {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clickable(enabled = !loading, onClick = onRefresh),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    choices.forEach { id ->
-                        Text(
-                            text = id,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    model = id
-                                    choices = emptyList()
-                                }
-                                .padding(vertical = t.s3),
-                            color = t.colors.onBg,
-                            fontSize = t.type.body,
-                        )
-                    }
+                    Text(
+                        text = if (loading) "⋯" else "↻",
+                        color = if (loading) t.colors.onBgHint else t.colors.accent,
+                        fontSize = 20.sp,
+                    )
                 }
             },
-            confirmButton = {
-                TextButton(onClick = { choices = emptyList() }) { Text("取消") }
-            },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+            shape = RoundedCornerShape(t.shape.md),
         )
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { onExpandChange(false) },
+            modifier = Modifier.heightIn(max = 320.dp),
+        ) {
+            choices.forEach { id ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = id,
+                            color = if (id == value) t.colors.accent else t.colors.onBg,
+                            fontSize = t.type.body,
+                        )
+                    },
+                    onClick = { onPick(id) },
+                )
+            }
+        }
     }
 }
 
