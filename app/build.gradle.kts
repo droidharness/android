@@ -82,8 +82,11 @@ android {
             ?: (project.findProperty("versionName") as String?)
             ?: gitVersion().first
 
-        // 只生成需要的 ABI；用 ABIS=arm64-v8a,x86_64 覆盖
-        val abis = (project.findProperty("abis") as String? ?: "arm64-v8a")
+        // 默认四个 ABI 全打：armeabi-v7a（老 32 位 ARM）、arm64-v8a（主力）、
+        // x86 / x86_64（模拟器与 x86 平板、容器里的 redroid）。
+        // 只要其中几个就覆盖：ABIS=arm64-v8a,x86_64 make apk（-Pabis 传进来）
+        val abis = (project.findProperty("abis") as String?
+            ?: "armeabi-v7a,arm64-v8a,x86,x86_64")
             .split(",")
             .map { it.trim() }
             .filter { it.isNotEmpty() }

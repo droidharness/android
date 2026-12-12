@@ -32,7 +32,9 @@ make test       # core 的自包含测试
 make apk        # 只编 APK
 ```
 
-产物：`app/build/outputs/apk/debug/app-debug.apk`。指定 ABI：
+产物：`app/build/outputs/apk/debug/app-debug.apk`。默认四个 ABI 全打
+（`armeabi-v7a` / `arm64-v8a` / `x86` / `x86_64`，一份通用包，装哪台都能跑）；
+只要其中几个就显式指定：
 
 ```sh
 ABIS=arm64-v8a,x86_64 make apk

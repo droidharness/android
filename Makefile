@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
-ABIS ?= arm64-v8a
+ABIS ?= armeabi-v7a,arm64-v8a,x86,x86_64
 
 .PHONY: help doctor wrapper build core test apk release keystore clean schemas
 
@@ -19,7 +19,7 @@ help:
 	@echo "  make schemas     校验 docs/schemas 下的 json"
 	@echo "  make clean       清掉构建产物"
 	@echo
-	@echo "  ABIS=arm64-v8a,x86_64 make apk     指定 ABI（默认 $(ABIS)）"
+	@echo "  ABIS=arm64-v8a,x86_64 make apk     只要其中几个 ABI（默认四个全打：$(ABIS)）"
 
 doctor:
 	@. ./scripts/dev-env.sh && ./scripts/doctor.sh

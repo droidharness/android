@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 # Maven 源默认直连；要走镜像自己设 MAVEN_MIRROR（见 scripts/dev-env.sh）
 echo "Maven 源：${MAVEN_MIRROR:-（直连 google() / mavenCentral()）}"
 
-ABIS="${1:-arm64-v8a}"
+ABIS="${1:-armeabi-v7a,arm64-v8a,x86,x86_64}"
 BUILD_TYPE="${BUILD_TYPE:-debug}"
 
 fail() {

@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 # shellcheck source=dev-env.sh
 . ./scripts/dev-env.sh
 
-ABIS="${ABIS:-arm64-v8a}"
+ABIS="${ABIS:-armeabi-v7a,arm64-v8a,x86,x86_64}"
 LOG=build/logs
 mkdir -p "$LOG"
 
