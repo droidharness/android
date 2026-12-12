@@ -41,6 +41,13 @@ tasks.matching { it.name.matches(Regex("merge.*Assets")) }.configureEach {
     dependsOn(syncOfficialPlugins, syncLicenses)
 }
 
+// release 才会跑 lintVital，而它同样要读 mergeAssets 的产物（许可证、插件清单）。
+// 不在上面的 merge.*Assets 匹配里，得显式声明依赖，否则 Gradle 8 会把
+// "用了别人的输出却没声明依赖" 当成错误直接让 release 构建失败。
+tasks.matching { it.name.startsWith("lint") || it.name.contains("Lint") }.configureEach {
+    dependsOn(syncOfficialPlugins, syncLicenses)
+}
+
 // 版本：CI 由 scripts/version.sh 算好从环境变量传进来；本地没有时也问同一份脚本，
 // 免得本地包（code 1）和 CI 的 dev 包（code 10090）互相"降级"装不上。
 val gitVersion: () -> Pair<String, Int> = {
