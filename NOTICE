@@ -1,0 +1,10 @@
+Droid Harness
+Copyright 2026 Droid Harness contributors
+
+本产品（Android 应用与 core 契约层）以 Apache License 2.0 授权，
+全文见本目录 LICENSE。
+
+本产品包含第三方软件，其版权与许可声明见 THIRD-PARTY.md：
+
+- QuickJS-ng（MIT License），Copyright (c) 2017-2025 Fabrice Bellard,
+  Charlie Gordon, Ben Noordhuis, Saúl Ibarra Corretgé

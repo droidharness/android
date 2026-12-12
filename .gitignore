@@ -1,0 +1,26 @@
+# ---- 构建产物 ----
+build/
+.gradle/
+.kotlin/
+local.properties
+.externalNativeBuild/
+.cxx/
+captures/
+app/src/main/jniLibs/**/*.so
+app/src/main/jniLibs/**/include/
+
+# ---- IDE ----
+*.iml
+.idea/
+
+# ---- IDE 插件的运行时残留（不是项目内容） ----
+# VS Code 的 Java/现代化扩展会往 .github/modernize/ 里写 telemetry 与 hook 脚本，
+# 那是某台机器上的运行状态，不该进仓库。真正的 .github/workflows 仍然会被跟踪。
+.github/modernize/
+.modernize/
+
+# ---- 签名与密钥 ----
+keystore.properties
+keystore/
+*.jks
+*.keystore

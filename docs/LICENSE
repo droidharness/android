@@ -1,0 +1,30 @@
+Attribution 4.0 International (CC BY 4.0)
+
+Copyright (c) 2026 Droid Harness contributors
+
+本仓库的**文档与 schema**（`docs/**`、`schemas/**`）以
+Creative Commons Attribution 4.0 International 许可发布。
+
+你可以自由地：
+
+- **共享** —— 以任何媒介或格式复制、再分发本作品
+- **改编** —— 修改、转换、基于本作品创作
+
+只要遵守以下条件：
+
+- **署名** —— 必须给出适当署名、提供许可链接，并说明是否作出修改。你可以用任何
+  合理方式署名，但不得暗示许可方为你或你的使用背书。
+
+没有附加限制：你不得适用法律条款或技术措施，在法律上限制他人做许可允许的事。
+
+完整法律文本：https://creativecommons.org/licenses/by/4.0/legalcode
+可读摘要：https://creativecommons.org/licenses/by/4.0/
+
+------------------------------------------------------------
+
+注意：
+
+1. CC BY 4.0 **不覆盖代码**。本仓库里如果出现可执行的示例代码片段，按
+   `../android/LICENSE` 的 Apache-2.0 处理。
+2. 想引用本规范时，建议署名形式：
+   “Droid Harness 插件协议（CC BY 4.0），https://github.com/<org>/protocol”

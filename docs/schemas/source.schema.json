@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/plugin-platform/source.schema.json",
+  "title": "订阅源清单 source.json",
+  "$comment": "订阅源清单的权威定义。包本身的字段只在 manifest.schema.json 里，这里按同一口径引用，不另立一套。",
+  "type": "object",
+  "required": [
+    "source_id",
+    "source_name",
+    "source_version",
+    "updated_at",
+    "signature_algorithm",
+    "namespaces",
+    "skills"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "source_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,31}$",
+      "description": "全局唯一，绑定公钥。换公钥 = 换源，除非走密钥轮换"
+    },
+    "source_name": { "type": "string", "maxLength": 80 },
+    "source_desc": { "type": "string", "maxLength": 400 },
+    "source_version": {
+      "type": "string",
+      "description": "清单自身的版本，可为日期式 2026.12.1 或 semver"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "RFC 3339 UTC，不接受本地时区"
+    },
+    "signature_algorithm": { "enum": ["ed25519"] },
+    "public_key": {
+      "type": ["string", "null"],
+      "description": "base64 编码的公钥 DER；未签名的清单位 null"
+    },
+    "key_fingerprint": {
+      "type": ["string", "null"],
+      "pattern": "^sha256:[a-f0-9]{64}$",
+      "description": "公钥 DER 的 SHA-256，十六进制，供用户核对"
+    },
+    "namespaces": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string" },
+      "description": "本源拥有的 id 前缀；包出现其它前缀即 E_NAMESPACE_VIOLATION"
+    },
+    "runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "本源全部包共同要求的运行时。引擎是可执行内容，只能随客户端发布，这里只声明需求，不提供下载",
+      "required": ["min_client", "engines"],
+      "properties": {
+        "min_client": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+([-+].*)?$",
+          "description": "低于此版本的客户端不应订阅本源"
+        },
+        "engines": {
+          "type": "array",
+          "minItems": 1,
+          "description": "去重后的引擎需求；某项被客户端判定缺失即 E_ENGINE_UNAVAILABLE",
+          "items": {
+            "type": "object",
+            "required": ["name", "abi"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "enum": ["quickjs", "node", "wasm"] },
+              "abi": { "const": 1 },
+              "version": {
+                "type": "string",
+                "description": "如 >=0.10.1；语义是客户端内置引擎的版本要求"
+              },
+              "mediation": {
+                "enum": ["in-process", "process"],
+                "description": "in-process 表示引擎编在客户端进程里（无 seccomp/Landlock 那层），审计与界面必须如实标注"
+              }
+            }
+          }
+        }
+      }
+    },
+    "skills": {
+      "type": "array",
+      "description": "一个包一条。同一 (id, version) 的内容不可变",
+      "items": {
+        "type": "object",
+        "required": ["id", "version", "package_sha256", "files", "url"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{1,31}/[a-z0-9][a-z0-9._-]{1,63}$"
+          },
+          "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+([-+].*)?$" },
+          "name": { "type": "string", "maxLength": 80 },
+          "description": { "type": "string", "maxLength": 400 },
+          "kind": { "enum": ["plugin", "library"] },
+          "packaging": { "enum": ["bundle", "flat"] },
+          "engine": {
+            "type": "object",
+            "required": ["name", "abi"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "enum": ["quickjs", "node", "wasm"] },
+              "abi": { "const": 1 },
+              "version": { "type": "string" },
+              "features": {
+                "type": "array",
+                "items": { "enum": ["worker", "stream", "longrun"] }
+              }
+            }
+          },
+          "mediation": { "enum": ["in-process", "process"] },
+          "min_client": { "type": "string" },
+          "package_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+          "size": { "type": "integer", "minimum": 0, "description": "制品字节数，用于显示下载大小" },
+          "files": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": ["path", "sha256"],
+              "additionalProperties": false,
+              "properties": {
+                "path": { "type": "string" },
+                "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+                "size": { "type": "integer", "minimum": 0 }
+              }
+            }
+          },
+          "url": {
+            "type": "string",
+            "description": "制品（zip）的绝对地址；内容按 files 逐项校验，安装流程不执行任何文件"
+          },
+          "deprecated": { "type": "boolean", "default": false }
+        }
+      }
+    },
+    "revoked_keys": {
+      "type": "array",
+      "items": { "type": "string", "pattern": "^sha256:[a-f0-9]{64}$" }
+    },
+    "key_transition": {
+      "type": "object",
+      "description": "换公钥时的旧钥签名记录；没有它 = 换源",
+      "additionalProperties": true
+    },
+    "signed": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "description": "对去掉本字段后的规范化字节（RFC 8785）做的签名；null 表示未签名，客户端不得订阅",
+      "properties": {
+        "algorithm": { "enum": ["ed25519"] },
+        "signature": { "type": "string" }
+      },
+      "required": ["algorithm", "signature"]
+    }
+  }
+}

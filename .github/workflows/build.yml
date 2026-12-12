@@ -1,0 +1,119 @@
+# 推 tag 之前的两道检查：
+#   core  —— 纯 JDK，编契约层 + 跑自包含测试 + 校验 docs/schemas，十几秒
+#   apk   —— 装 SDK / NDK / cmake，编 debug APK 并上传
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: core（纯 JDK）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: 测试
+        run: make test
+
+      - name: 校验 docs/schemas
+        run: make schemas
+
+  apk:
+    name: APK（debug）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # 算 dev 版本时要读最近的 tag
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: 装 SDK / NDK / cmake
+        run: |
+          set -euo pipefail
+          # runner 自带 Android SDK，但没有把 cmdline-tools 放进 PATH；
+          # 也不用 setup-android（它会去装已下架的 tools 包）
+          SDKM="$(command -v sdkmanager || true)"
+          if [ -z "$SDKM" ]; then
+            for c in "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager; do
+              [ -x "$c" ] && SDKM="$c" && break
+            done
+          fi
+          [ -n "$SDKM" ] || { echo "::error::找不到 sdkmanager（ANDROID_HOME=$ANDROID_HOME）"; exit 1; }
+          yes | "$SDKM" --licenses >/dev/null 2>&1 || true
+          "$SDKM" --install \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "ndk;27.0.12077973" \
+            "cmake;3.22.1"
+
+      - name: 体检（缺东西就在这里挡住）
+        run: ./scripts/doctor.sh --strict
+
+      # 打了 tag 就是 stable/preview（带 tag 名），main 上就是 dev（带日期与构建号）：
+      # 不这样做的话每次 main 构建都是 0.1.0 / versionCode 1，装不上也分不清。
+      - name: 算版本
+        run: ./scripts/version.sh --export >> "$GITHUB_ENV"
+
+      # 有仓库签名密钥就用它：debug 包与 release 包同一身份，能互相覆盖安装。
+      # 没配 secret 时退回 runner 自带的 debug 证书（只能装在同一台 runner 上）。
+      - name: 还原签名身份
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KEYSTORE_B64:-}" ]; then
+            echo "::notice::没配签名 secret，本次用 runner 自带的 debug 证书（装不到别的设备）"
+            echo "APK_SIGNED=no" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          echo "APK_SIGNED=yes" >> "$GITHUB_ENV"
+          mkdir -p keystore
+          printf '%s' "$KEYSTORE_B64" | base64 -d > keystore/droidharness.jks
+          umask 077
+          {
+            echo "storeFile=keystore/droidharness.jks"
+            echo "storePassword=$STORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=${KEY_PASSWORD:-$STORE_PASSWORD}"
+          } > keystore.properties
+
+      - name: 构建 APK
+        run: ABIS=arm64-v8a,x86_64 make apk
+
+      - name: 打印版本
+        run: |
+          echo "channel     $CHANNEL"
+          echo "versionName $VERSION_NAME"
+          echo "versionCode $VERSION_CODE"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          # 名字里标出有没有用仓库证书：装不上设备的包不该被当成正经产物
+          name: ${{ env.APK_SIGNED == 'yes' && 'apk-debug' || 'apk-debug-unusable' }}
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error

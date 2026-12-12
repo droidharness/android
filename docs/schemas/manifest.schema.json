@@ -1,0 +1,190 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/plugin-platform/manifest.schema.json",
+  "title": "插件包 manifest",
+  "$comment": "manifest 字段的唯一权威定义。作者手册与实现都从这里生成表格，不要在 md 里另行列举字段细节。",
+  "type": "object",
+  "required": ["id", "version", "name", "description", "engine", "entry", "files"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,31}/[a-z0-9][a-z0-9._-]{1,63}$",
+      "description": "命名空间/名字。前缀必须属于签发源的 namespaces，否则 E_NAMESPACE_VIOLATION"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+([-+].*)?$",
+      "description": "语义化版本。不接受 latest 之类浮动值。同一 (id, version) 内容不可变"
+    },
+    "name": { "type": "string", "maxLength": 80 },
+    "description": { "type": "string", "maxLength": 400 },
+    "author": { "type": "string", "maxLength": 120 },
+    "license": { "type": "string", "maxLength": 60 },
+    "changelog": { "type": "string", "maxLength": 2000 },
+
+    "kind": {
+      "enum": ["plugin", "library"],
+      "default": "plugin",
+      "description": "library 包供其它插件共享，必须 packaging=flat"
+    },
+    "packaging": {
+      "enum": ["bundle", "flat"],
+      "default": "bundle",
+      "description": "bundle 加载快但内容去重失效；flat 依赖原样平铺，可被 blobs 去重"
+    },
+
+    "engine": {
+      "type": "object",
+      "required": ["name", "abi"],
+      "additionalProperties": false,
+      "description": "执行引擎需求，不是绑定。内核只认引擎契约，引擎集合由客户端固定",
+      "properties": {
+        "name": {
+          "enum": ["quickjs", "node", "wasm"],
+          "description": "quickjs 只要 ABI 1 核心面；node 要扩展面；wasm 表示负载是 .wasm"
+        },
+        "version": { "type": "string", "description": "如 >=0.3 / >=22 <24；实际语义是客户端版本要求" },
+        "abi": { "const": 1 },
+        "features": {
+          "type": "array",
+          "items": { "enum": ["worker", "stream", "longrun"] },
+          "default": [],
+          "description": "仅 node 引擎可用；quickjs 与 wasm 不得声明"
+        }
+      }
+    },
+
+    "entry": { "type": "string", "description": "入口文件，包内相对路径，禁止绝对路径与 ../" },
+
+    "timeout_ms": { "type": "integer", "minimum": 1000, "maximum": 600000 },
+
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "reason"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "enum": ["fs.read", "fs.write", "net.http", "invoke.plugin", "tool.exec",
+                     "api.package", "api.settings", "api.shell", "api.root"]
+          },
+          "scope": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "net.http 填域名；invoke.plugin 填插件 id；tool.exec 填客户端注册表内的工具 id；fs.* 填 $WORKDIR 或 SAF 范围；不要用通配"
+          },
+          "reason": { "type": "string", "maxLength": 120, "description": "原样展示给用户，必须写人话" }
+        }
+      }
+    },
+
+    "requires": {
+      "type": "array",
+      "description": "依赖的 library 或其它插件。不做传递依赖解析",
+      "items": {
+        "type": "object",
+        "required": ["id"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string" },
+          "version": { "type": "string", "description": "如 ^1.3；冲突不求解，运行时报 E_LIBRARY_CONFLICT" }
+        }
+      }
+    },
+
+    "exposes": {
+      "type": "array",
+      "description": "对外提供的入口，供其它插件经平台调用",
+      "items": {
+        "type": "object",
+        "required": ["name", "input_schema", "output_schema"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$" },
+          "input_schema": { "type": "object" },
+          "output_schema": { "type": "object" },
+          "uses": { "type": "array", "items": { "type": "string" } },
+          "max_payload": { "type": "integer", "maximum": 1048576 }
+        }
+      }
+    },
+
+    "consumes": {
+      "type": "array",
+      "description": "要调用的其它插件。子调用使用被调用方自己的授权，不继承本插件的能力",
+      "items": {
+        "type": "object",
+        "required": ["id", "entry"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string" },
+          "entry": { "type": "string" }
+        }
+      }
+    },
+
+    "files": {
+      "type": "array",
+      "minItems": 1,
+      "description": "每个文件都必须带 sha256，缺一项拒绝安装",
+      "items": {
+        "type": "object",
+        "required": ["path", "sha256"],
+        "additionalProperties": false,
+        "properties": {
+          "path": { "type": "string", "description": "包内相对路径，禁止绝对路径与 ../" },
+          "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+          "size": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+
+    "vendor_lock": {
+      "type": "array",
+      "description": "包内实际带的第三方库清单，仅用于审计与漏洞提示，不参与依赖解析",
+      "items": {
+        "type": "object",
+        "required": ["name", "version"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string" },
+          "version": { "type": "string" },
+          "license": { "type": "string" },
+          "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+        }
+      }
+    },
+
+    "package_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "由源填写：对规范化 manifest（不含本字段）+ 排序后的 files 计算。作者不应手写"
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "kind": { "const": "library" } }, "required": ["kind"] },
+      "then": { "properties": { "packaging": { "const": "flat" } }, "required": ["packaging"] }
+    },
+    {
+      "if": { "properties": { "packaging": { "const": "flat" } }, "required": ["packaging"] },
+      "then": { "required": ["vendor_lock"] }
+    },
+    {
+      "if": {
+        "properties": { "engine": { "properties": { "name": { "enum": ["quickjs", "wasm"] } }, "required": ["name"] } },
+        "required": ["engine"]
+      },
+      "then": { "properties": { "engine": { "properties": { "features": { "maxItems": 0 } } } } }
+    },
+    {
+      "if": {
+        "properties": { "engine": { "properties": { "name": { "const": "wasm" } }, "required": ["name"] } },
+        "required": ["engine"]
+      },
+      "then": { "properties": { "entry": { "pattern": "\\.wasm$" } } }
+    }
+  ]
+}
