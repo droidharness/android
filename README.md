@@ -3,6 +3,17 @@
 Android 客户端 + 纯 JVM 契约层。在线模型在对话里调用工具，工具在本地执行（含 QuickJS
 跑 JS），结果回填给模型。
 
+## 概述
+
+这是一个跑在手机上的 AI 助手**执行底座**，目标是三件事，按依赖顺序：
+
+1. **本地执行**——请求编排与工具执行都在设备内完成，会话、产物、授权只存本机；
+2. **开放生态**——能力由插件扩展，第三方凭公开协议即可自建源、自签名、自分发；
+3. **对话即开发**——模型不只调用工具，还能在对话里生成、试跑、签发并装回插件。
+
+设计上坚持单进程、不引入第二运行时、空闲不做事；能力以声明表达、安装前可见、随时可撤。
+定位与验收条件见 **[docs/vision.md](docs/vision.md)**。
+
 平台设计见 [docs/](docs/)，插件开发见
 [plugin-template](https://github.com/droidharness/plugin-template)，官方插件见
 [plugins](https://github.com/droidharness/plugins)。

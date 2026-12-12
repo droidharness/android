@@ -23,6 +23,7 @@ architecture.md   组件分解、核心模型、生命周期、存储布局、�
 constraints.md    事实与边界：物理限制、能力授权、承诺与不承诺、威胁模型
 features.md       逐条功能与判据、界面要求、错误码解说、开发顺序、未决项
 plugin-api.md     插件契约：manifest 字段、ABI 1 面、宿主导入白名单
+vision.md         定位与目标：三层目标、设计约束与度量口径、范围之外
 schemas/          机器可读定义，由 make schemas 校验
   manifest.schema.json   插件 manifest
   source.schema.json     订阅源清单
