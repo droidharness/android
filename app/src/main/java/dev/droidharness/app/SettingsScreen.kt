@@ -94,6 +94,7 @@ fun SettingsScreen(activity: Activity, appearance: Appearance, onClose: () -> Un
                 "source" -> "插件仓库"
                 "mcp" -> "MCP 服务器"
                 "transfer" -> "配置导入 / 导出"
+                "update" -> "版本更新"
                 "diag" -> "诊断"
                 "about" -> "关于"
                 else -> "设置"
@@ -121,6 +122,7 @@ fun SettingsScreen(activity: Activity, appearance: Appearance, onClose: () -> Un
                     "source" -> SourcesPage()
                     "mcp" -> McpPage()
                     "transfer" -> TransferSection(activity, appearance)
+                    "update" -> UpdatePage(activity)
                     "diag" -> DiagSection(activity)
                     "about" -> AboutSection(onShowLicenses = { showLicenses = true })
                 }
@@ -219,6 +221,10 @@ private fun HomeList(appearance: Appearance, onOpen: (String) -> Unit) {
     Spacer(Modifier.height(t.s3))
 
     DhCard(padding = 0.dp) {
+        DhListRow(title = "版本更新",
+            subtitle = updateSubtitle(ctx),
+            onClick = { onOpen("update") }) { Chevron() }
+        DhDivider()
         DhListRow(title = "配置导入 / 导出",
             subtitle = "备份成文件或从文件恢复；含敏感项，可加密",
             onClick = { onOpen("transfer") }) { Chevron() }

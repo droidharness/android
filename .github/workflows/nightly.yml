@@ -89,9 +89,15 @@ jobs:
         run: |
           set -euo pipefail
           cp app/build/outputs/apk/release/app-release.apk droidharness-dev.apk
+          # 应用内自更新从 update.json 读版本号与 sha256：tag 固定是 nightly，
+          # 光看 tag 分不出今晚和昨晚的包
+          sha="$(sha256sum droidharness-dev.apk | cut -d' ' -f1)"
+          cat > update.json <<EOF
+          {"channel":"dev","tag":"nightly","versionName":"${VERSION_NAME}","versionCode":${VERSION_CODE},"apk":"droidharness-dev.apk","sha256":"${sha}","builtAt":"$(date -u +%Y-%m-%dT%H:%M:%SZ)"}
+          EOF
           notes="每天从 main 构建。当前版本 ${VERSION_NAME}（versionCode ${VERSION_CODE}）。"
-          gh release create nightly droidharness-dev.apk \
+          gh release create nightly droidharness-dev.apk update.json \
             --prerelease --latest=false --title "夜间构建（dev）" --notes "$notes" \
             2>/dev/null || true
-          gh release upload nightly droidharness-dev.apk --clobber
+          gh release upload nightly droidharness-dev.apk update.json --clobber
           gh release edit nightly --notes "$notes"

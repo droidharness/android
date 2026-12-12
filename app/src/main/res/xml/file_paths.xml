@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 自动更新下载的 APK 放在 filesDir/updates/，安装时用 FileProvider 授权读权限 -->
+<paths>
+    <files-path name="updates" path="updates/" />
+</paths>

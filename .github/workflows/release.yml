@@ -91,11 +91,17 @@ jobs:
           apk=app/build/outputs/apk/release/app-release.apk
           out="droidharness-${VERSION_NAME}.apk"
           cp "$apk" "$out"
+          # update.json 是应用内自更新读的权威版本信息（tag 里没有 versionCode，
+          # 夜间版更是连版本号都没有），顺带把 APK 的 sha256 一起发出去供校验
+          sha="$(sha256sum "$out" | cut -d' ' -f1)"
+          cat > update.json <<EOF
+          {"channel":"${CHANNEL}","tag":"${GITHUB_REF_NAME}","versionName":"${VERSION_NAME}","versionCode":${VERSION_CODE},"apk":"${out}","sha256":"${sha}","builtAt":"$(date -u +%Y-%m-%dT%H:%M:%SZ)"}
+          EOF
           notes="渠道 ${CHANNEL}，versionName ${VERSION_NAME}，versionCode ${VERSION_CODE}。"
           if [ "$CHANNEL" = preview ]; then
-            gh release create "$GITHUB_REF_NAME" "$out" \
+            gh release create "$GITHUB_REF_NAME" "$out" update.json \
               --prerelease --title "$GITHUB_REF_NAME（预览版）" --notes "$notes"
           else
-            gh release create "$GITHUB_REF_NAME" "$out" \
+            gh release create "$GITHUB_REF_NAME" "$out" update.json \
               --title "$GITHUB_REF_NAME" --notes "$notes"
           fi
